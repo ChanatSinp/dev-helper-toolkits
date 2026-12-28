@@ -1,7 +1,7 @@
 ---
 inclusion: auto
 name: development-pipeline
-description: Use when turning a requirement into shipped, verified work through a staged delivery pipeline — requirements/design, execution planning, implementation with opt-in unit tests, and opt-in technical-test, code-review, and API-documentation stages. Covers feature requests, refactors, bug fixes (including unknown-cause bugs), API work, and any change that needs upfront design or planning before code. Establishes how to size the work, which sub-agent owns each stage, the order stages run in, and how to verify each deliverable before moving on.
+description: "Use before any coding work: building a new project, implementing a feature, fixing a bug, refactoring, changing behaviour, or any other code change. Not for questions or work that changes no code. Turns a requirement into shipped, verified work through a staged delivery pipeline — requirements/design, execution planning, implementation with opt-in unit tests, and opt-in technical-test, code-review, and API-documentation stages. Covers feature requests, refactors, bug fixes (including unknown-cause bugs), API work, and any change that needs upfront design or planning before code. Establishes how to size the work, which sub-agent owns each stage, the order stages run in, and how to verify each deliverable before moving on."
 ---
 
 # Delivery pipeline (Kiro binding)

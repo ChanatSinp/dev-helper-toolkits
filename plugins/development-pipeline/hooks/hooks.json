@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/remind-pipeline.sh\"", "timeout": 5 }] },
+      { "matcher": "resume|compact",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/load-progress.sh\"", "timeout": 5 }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-cdk.sh\"", "timeout": 5 }] }
+    ]
+  }
+}

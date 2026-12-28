@@ -103,5 +103,65 @@ echo "$out" | grep -q '| empty |' && bad "fix-round slice keeps earlier Edge Cas
 echo "$out" | grep -q 'empty input rejected' && bad "fix-round slice keeps earlier Verification Targets"
 echo "$out" | grep -q 'nil rejected' || bad "fix-round slice lacks the round's Verification Target"
 
+# Hooks: hooks.json parses and names existing scripts, the CDK guard decides correctly, the progress note prints only when present, the pipeline reminder matches the README rule.
+python3 - <<'PY' || bad "hooks/hooks.json is invalid or names a missing script"
+import json, os, re
+hooks = json.load(open("hooks/hooks.json"))["hooks"]
+for event, matchers in (("SessionStart", ["startup|resume|clear|compact|fork", "resume|compact"]), ("PreToolUse", ["Bash"])):
+    assert [e["matcher"] for e in hooks[event]] == matchers, f"unexpected {event} matchers"
+    for entry in hooks[event]:
+        for h in entry["hooks"]:
+            scripts = re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"]+)", h["command"])
+            assert scripts, f"no plugin script in: {h['command']}"
+            for s in scripts:
+                assert os.path.isfile(s), f"missing script: {s}"
+PY
+guard() {
+  python3 -c 'import json, sys; print(json.dumps({"tool_input": {"command": sys.argv[1]}, "agent_type": sys.argv[2]}))' "$1" "$2" \
+    | bash hooks/guard-cdk.sh | python3 -c 'import json, sys; s = sys.stdin.read(); print(json.loads(s)["hookSpecificOutput"]["permissionDecision"] if s else "pass")'
+}
+expect() {
+  local got; got=$(guard "$2" "${3:-}")
+  [ "$got" = "$1" ] || bad "guard-cdk.sh: want $1, got $got for: $2"
+}
+for c in 'cdk deploy' 'cdk destroy' 'cdk bootstrap' 'cdk import' 'cdk watch' 'cdk migrate --stack-name x' 'cdk rollback Api' 'npx cdk gc --unstable=gc' \
+  'npx cdk deploy Api --context s=dev' '(cd infra && AWS_PROFILE=x cdk deploy)' 'cdk --profile prod deploy' \
+  'cdk -c "a=b c" deploy' 'npx -y aws-cdk@2 deploy' 'npx -p aws-cdk cdk deploy' 'npm exec -- cdk deploy' \
+  'npm run cdk -- deploy' 'yarn cdk deploy' 'pnpm --filter infra cdk deploy' './node_modules/.bin/cdk deploy' \
+  'sudo cdk deploy' 'timeout 600 cdk deploy' 'if cdk deploy; then ls; fi' 'out="$(npx cdk deploy 2>&1)"' \
+  $'cdk synth\ncdk deploy' $'cdk \\\n  deploy' $'cat <<EOF\nhi\nEOF\ncdk deploy' $'echo $((1<<2))\ncdk deploy'; do
+  expect ask "$c"
+  expect deny "$c" development-pipeline:plan-driven-implementer
+done
+expect ask 'cdk deploy' Explore
+for c in ls 'npx cdk synth -o /r/.claude/temp/cdk.out' 'cdk diff --context stage=dev' 'cdk synth deploy-stack' \
+  'cdk synth rollback' 'cdk diff gc' 'git gc && cdk synth' 'cdk --no-rollback synth' \
+  'npm install -g aws-cdk' "grep -rn 'cdk deploy' ." "echo 'first; cdk deploy'" 'cdk synth # then cdk deploy' \
+  $'git commit -m \'notes\n\ncdk deploy is manual\'' $'cat > R.md <<\'EOF\'\ncdk deploy\nEOF'; do
+  expect pass "$c"
+  expect pass "$c" development-pipeline:plan-driven-implementer
+done
+note() { CLAUDE_PROJECT_DIR="$tmp" bash hooks/load-progress.sh; }
+rm -f "$tmp/.claude/temp/progress.md"
+[ -z "$(note)" ] || bad "load-progress.sh prints without a note"
+echo 'stage: implementation' > "$tmp/.claude/temp/progress.md"
+note | grep -q 'stage: implementation' || bad "load-progress.sh does not print the note"
+head -c 9000 /dev/zero | tr '\0' x > "$tmp/.claude/temp/progress.md"
+[ "$(note | tail -n 1 | wc -c)" -eq 6000 ] || bad "load-progress.sh does not cap the note at 6000 bytes"
+reminder=$(bash hooks/remind-pipeline.sh)
+[[ "$reminder" == *development-pipeline:development-pipeline* && ${#reminder} -le 600 ]] || bad "remind-pipeline.sh does not name the skill in at most 600 characters"
+grep -qF -- "$reminder" README.md || bad "README.md's copy-paste rule differs from remind-pipeline.sh"
+
+python3 - "$skill/SKILL.md" <<'PY' || bad "SKILL.md frontmatter description is missing, not valid YAML, or over 1024 characters"
+import json, sys
+front = open(sys.argv[1], encoding="utf-8").read().split("---\n")[1]
+value = next(l for l in front.splitlines() if l.startswith("description:"))[len("description:"):].strip()
+if value.startswith('"'):
+    value = json.loads(value)
+else:
+    assert ": " not in value and " #" not in value, "quote the description"
+assert 0 < len(value) <= 1024, len(value)
+PY
+
 [ "$fail" -eq 0 ] && echo "OK"
 exit "$fail"

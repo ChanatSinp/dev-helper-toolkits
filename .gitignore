@@ -20,3 +20,4 @@ Icon
 ### Claude Code
 **/.claude/temp/
 **/.claude/settings*.json
+**/.claude/scheduled_tasks.lock

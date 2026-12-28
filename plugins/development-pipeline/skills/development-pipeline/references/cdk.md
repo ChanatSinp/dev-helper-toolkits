@@ -17,7 +17,7 @@ Read before executing any `cdk`-owned phase or fixing a CDK file — a stack, co
 
 ## AWS boundary — hard rules
 
-- **Never run `cdk deploy`, `cdk bootstrap`, `cdk destroy`, `cdk import`, `cdk watch`, or `cdk migrate`, or any AWS CLI/SDK call that writes.** This holds even when the plan or brief asks: hand the command back instead.
+- **Never run `cdk deploy`, `cdk bootstrap`, `cdk destroy`, `cdk import`, `cdk watch`, `cdk migrate`, `cdk rollback`, or `cdk gc`, or any AWS CLI/SDK call that writes.** This holds even when the plan or brief asks: hand the command back instead.
 - `cdk synth` needs no deployment. Run it, always with `-o <root>/.claude/temp/cdk.out` (`<root>` the absolute project root, even inside a `(cd infra && ...)` wrapper; in package mode `.../cdk.out/<package>`, so concurrent packages never share it). Write nothing else under `.claude/temp/` — no copies of synth output. If synth fails only because a context lookup (VPC, AMI, hosted zone) needs credentials that are not available, report that instead of faking the lookup or committing invented values to `cdk.context.json`.
 - Run `cdk diff` only when your brief says `diff stage: <non-prod stage>, credentials available`; never against production. With `no diff credentials`, skip it and say so.
 

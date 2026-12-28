@@ -20,6 +20,21 @@ A full delivery pipeline of specialized sub-agents plus a skill that orchestrate
   - `document-reader` — distills source documents into `.claude/docs/` summaries (opt-in)
   - `api-specs-writer` — documents this project's own HTTP API contract for developers and AI agents, never its code structure, ending with an API flow and sequence diagram of how the endpoints are called together (opt-in, on Sonnet)
   - `api-bruno-writer` — generates a Bruno collection from the API doc (opt-in, on Sonnet)
+- **`hooks/`** — three Claude Code hooks: a pipeline reminder, a progress-note reload, and a CDK guard (see [Hooks](#hooks)).
+
+## Hooks
+
+- `remind-pipeline.sh` (SessionStart, on startup, resume, clear, compaction, and fork) tells Claude to load this skill before any coding work, from a new project to a one-line fix; only questions and work that changes no code are outside it. The skill's sizing step then decides how much process applies, so a trivial fix is still handled directly. It applies in every project where the plugin is enabled; to opt out, disable the plugin for that project. It is a reminder, not enforcement.
+- For runtimes or installs without hooks, paste this rule into `.claude/rules/development-pipeline.md` (or the runtime's own rules file). A manual copy names the skill `development-pipeline`, without the prefix.
+
+```
+Before any coding work (building a new project, implementing a feature, fixing a bug, refactoring, changing behaviour, or any other code change), load the development-pipeline:development-pipeline skill and follow it. Its sizing step decides how much process applies; a trivial fix is still handled directly. Only questions and work that changes no code are outside it. For coding work it takes priority over other planning or brainstorming skills. The user's own instructions and the project's CLAUDE.md win over this reminder. If you are a dispatched sub-agent, ignore it.
+```
+
+- `load-progress.sh` (SessionStart, on resume and compaction) prints up to 6000 bytes of `.claude/temp/progress.md`, the note the orchestrator keeps. Without hooks the skill reads the note itself at the start.
+- `guard-cdk.sh` (PreToolUse, Bash) looks for `cdk deploy`, `destroy`, `bootstrap`, `import`, `watch`, `migrate`, `rollback`, `gc`: denied to this plugin's sub-agents, a confirmation for anyone else, including outside a delivery.
+- It is a guardrail, not a hard block. It misses package scripts such as `npm run deploy:cdk`, `bash -c '...'`, direct `aws` CLI calls, and MCP tools; it needs `python3`, otherwise commands pass unchecked. Real enforcement is AWS credentials that cannot deploy.
+- Where it runs: Claude Code plugin install. A manual copy into `.claude/` does not include the hooks. Codex documents auto-discovery of `hooks/hooks.json` for manually installed desktop plugins once the user trusts it — untested here. Cursor: unconfirmed. Antigravity, Kiro, and Gemini CLI installs do not copy `hooks/`. There the written rules are the only protection.
 
 ## Install
 
